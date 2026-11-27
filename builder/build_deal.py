@@ -168,7 +168,9 @@ def main():
     global HRS, HRS_W, DAY_W
     HRS = int(D.get("hours") or 8); HRS_W = {4:"four",6:"six",8:"eight"}.get(HRS, str(HRS)); DAY_W = "half service day" if HRS <= 4 else "full service day"
     client = D["client"].strip(); first, last = client.split(" ")[0], client.split(" ")[-1]
-    price = float(D["price"]); materials = float(D.get("materials") or 0); crew = int(D["crew"]); days = int(D["days"])
+    install_only = bool(D.get("installOnly"))   # Nov 27 2026: no crew day; price = the installation charge, materials = the products; one installer visit
+    price = float(D["price"]); materials = float(D.get("materials") or 0); crew = int(D["crew"] or 1); days = int(D["days"] or 1)
+    if install_only: crew, days = 1, 1
     disc = D.get("discount") or None; disc_amt = float(disc["amount"]) if disc else 0
     total = price + materials - disc_amt
     dep = D.get("deposit", "none")
@@ -187,6 +189,10 @@ def main():
     issued_s = issued.strftime("%B ") + str(issued.day) + f", {issued.year}"
     valid = issued + timedelta(days=30); valid_s = valid.strftime("%B ") + str(valid.day) + f", {valid.year}"
     longs, shorts, tl = long_dates(D.get("dates") or [], days)
+    if install_only:
+        import re as _re
+        longs = _re.sub(r"\((one|two|three|four|\w+) \(?\d*\)? ?\d+-hour service days?\)", "(one installation visit)", longs)
+        longs = longs.replace(f"{w(days)} ({days}) {HRS}-hour service day, to be mutually scheduled", "one installation visit, to be scheduled once the products arrive")
     services = D.get("services") or ["Declutter", "Organize"]
     scope = D.get("scope") or "Garage"
     items = [m for m in (D.get("materialsList") or []) if m.get("item")]
@@ -194,6 +200,15 @@ def main():
 
     # ---- proposal ----
     p2, p4, label, scope_bullets = copy_for(services, scope, crew, days, materials, items, first)
+    if install_only:
+        sp = scope.lower()
+        def _io(t): return t.replace("by a one-person crew", "by our installer").replace("A one-person crew, one full day.", "One installation visit by our installer.").replace("one-person crew", "installer").replace("one full day", "one installation visit").replace("One full day", "One installation visit")
+        p2 = {k: ([_io(x) for x in v] if isinstance(v, list) else _io(v)) for k, v in p2.items()}
+        p4 = {k: ([_io(x) for x in v] if isinstance(v, list) else _io(v)) for k, v in p4.items()}
+        p2["H2"] = "What the install visit looks like"
+        p4["G"] = "Installation is scheduled once the products are in hand; the visit is confirmed with you the day before."
+        label = f"{scope} \u00b7 installation"
+        scope_bullets = [f"Supply and professional installation of the storage products listed for the {sp}, in one installation visit", "On-site placement confirmed before mounting; anchored into studs or joists, leveled and load-tested", "Removal of packaging and cleanup of the work area", "No decluttering, sorting or organizing is included"]
     if materials > 0:
         rows = "".join(f"<tr><td>{html.escape(m['item'])}</td><td class=\"qty\">{m.get('qty', 1)}" + (f" · {usd(m['cost'])}" if itemized and m.get('cost') else "") + "</td></tr>" for m in items) \
                or f"<tr><td>Storage solutions and products for the {scope.lower()}</td><td class=\"qty\">Project batch</td></tr>"
@@ -299,13 +314,17 @@ def main():
     soft = bool(D.get("softQuote"))
     soft_note = '<div class="card tint" style="margin-bottom:0.22in; padding:0.22in 0.28in;"><div class="chip" style="background:#814A0A; color:#FBF8F3; margin-bottom:0.1in;">Soft quote</div><p class="body" style="margin-bottom:0.06in;"><b>This is a soft quote, not a final price.</b> The number below is our working estimate for the scope we walked through. Your final quote is set once we lock the exact design and your product selections, and it may come in above or below this figure.</p><div class="small">Nothing is scheduled and nothing is owed until the final quote is confirmed in your Service Agreement.</div></div>' if soft else ""
     sub_map = {"{{FONTS}}": FONTS, "{{ASSETS}}": assets, "{{CLIENT}}": html.escape(client), "{{ADDR1}}": html.escape(D["addr1"]), "{{ADDR2}}": html.escape(D["addr2"]),
-               "{{QUOTE}}": str(D["quote"]), "{{ISSUED}}": issued_s, "{{VALID}}": valid_s, "{{COVER_CHIP}}": "Soft quote · not a final price" if soft else "Project proposal", "{{SOFT_NOTE}}": soft_note, "{{INVEST_H2}}": "Where the number stands today." if soft else "One flat price. Everything included.", "{{CREW}}": f"{w(crew).capitalize()} people", "{{GUARANTEE_NOTE}}": p4["G"],
+               "{{QUOTE}}": str(D["quote"]), "{{ISSUED}}": issued_s, "{{VALID}}": valid_s, "{{COVER_CHIP}}": "Soft quote · not a final price" if soft else "Project proposal", "{{SOFT_NOTE}}": soft_note, "{{INVEST_H2}}": "Where the number stands today." if soft else "One flat price. Everything included.", "{{CREW}}": "Our installer" if install_only else f"{w(crew).capitalize()} people", "{{GUARANTEE_NOTE}}": p4["G"],
                "{{P2_KICKER}}": p2["K"], "{{P2_H2}}": p2["H"], "{{P2_BODY}}": p2["B"], "{{P2_KICKER2}}": p2["K2"], "{{P2_H2B}}": p2["H2"], "{{P2_BODY2}}": p2["B2"],
                "{{SCOPE_L}}": li(p2["L"]), "{{SCOPE_R}}": li(p2["R"]), "{{PHOTO_PAGE}}": photo,
                "{{P4_KICKER}}": p4["K"], "{{P4_H2}}": p4["H"], "{{P4_BODY}}": p4_body, "{{INCLUDED}}": li(p4["INC"]),
                "{{TOTAL}}": usd2(total), "{{TOTAL_LABEL}}": ("Soft quote estimate · " if soft else ("All-in, materials included · " if materials else "Flat price · ")) + label, "{{DISCOUNT_LINE}}": disc_line,
-               "{{TERMS_ROWS}}": terms, "{{DATES}}": dates_tl, "{{DURATION}}": {1: "One day", 2: "Two days", 3: "Three days", 4: "Four days"}.get(days, f"{days} days"), "{{STEP1}}": step1}
+               "{{TERMS_ROWS}}": terms, "{{DATES}}": dates_tl, "{{DURATION}}": "One visit" if install_only else {1: "One day", 2: "Two days", 3: "Three days", 4: "Four days"}.get(days, f"{days} days"), "{{STEP1}}": step1}
     h = open(os.path.join(HERE, "proposal_base.html")).read()
+    if install_only:  # cover and guarantee copy for an install-only visit (no sort, no crew days)
+        h = h.replace("<h1>Garage decluttering, installing and organizing. Done for you.</h1>", f"<h1>{html.escape(scope)} storage, supplied and installed. Done for you.</h1>")
+        h = h.replace("You make the keep-or-toss calls. We do everything else. Most garages are done in a day or two.", "We bring the products, mount them into studs and joists, level and load-test them, and haul the packaging away. One visit.")
+        h = h.replace("If we don't finish in the days we quoted, the extra day is on us.", "If it isn't anchored, level and carrying a full load when we leave, we come back and make it right.")
     if opt_rows:
         i0 = h.index('<div class="invest">'); i1 = h.index('<table class="terms">{{TERMS_ROWS}}</table>') + len('<table class="terms">{{TERMS_ROWS}}</table>')
         h = h[:i0] + opt_invest + "{{DISCOUNT_LINE}}" + h[i1:]
@@ -319,7 +338,7 @@ def main():
     prop_pdf = os.path.join(out, f"UD Proposal For {client}.pdf"); HTML(ph).write_pdf(prop_pdf)
 
     # ---- contract + invoice ----
-    fee_desc = f"flat fee for {w(days)} {HRS}-hour service day{'s' if days > 1 else ''}" + (f" at {usd(day_rate)} per day" if days > 1 else "") + f", {w(crew)}-person crew"
+    fee_desc = "flat fee for the listed storage products, supplied and installed in one installation visit" if install_only else f"flat fee for {w(days)} {HRS}-hour service day{'s' if days > 1 else ''}" + (f" at {usd(day_rate)} per day" if days > 1 else "") + f", {w(crew)}-person crew"
     pay = []
     if disc: pay.append({"text": f"Labor: {usd(price)}, less a {usd(disc_amt)} {disc['label']} = {usd(price - disc_amt)}", "bold": False})
     if dep == "none":
@@ -335,17 +354,23 @@ def main():
     # Jhen's rule (Oct 2026): installation labor is carried in the materials allocation, not the labor line.
     # With a materials budget, the labor line names only decluttering/organizing and the materials line says it includes installation.
     inv_services = [s for s in ["Declutter", "Install", "Organize"] if s in services and not (materials and s == "Install")] or list(services)
-    lines = [{"desc": f"{scope} {' and '.join(s.lower() for s in inv_services).replace('declutter', 'decluttering').replace('install', 'installation').replace('organize', 'organization')} — {DAY_W}, {w(crew)}-person crew ({HRS} hours)", "rate": day_rate, "qty": days, "amount": price}]
-    if materials: lines.append({"desc": "Materials budget — storage solutions and products for the project" + (", including installation labor" if "Install" in services else ""), "rate": materials, "qty": 1, "amount": materials})
+    if install_only:
+        lines = [{"desc": f"{html.escape(m['item'])}", "rate": float(m.get("price") or 0), "qty": int(m.get("qty") or 1), "amount": float(m.get("price") or 0) * int(m.get("qty") or 1)} for m in items if m.get("price")] if items and abs(sum(float(m.get("price") or 0) * int(m.get("qty") or 1) for m in items) - materials) < 1 else ([{"desc": f"Storage products for the {scope.lower()}", "rate": materials, "qty": 1, "amount": materials}] if materials else [])
+        lines.append({"desc": f"Installation — {scope.lower()} storage, one installer visit (mounting hardware, leveling, load test, packaging haul-away)", "rate": price, "qty": 1, "amount": price})
+    else:
+        lines = [{"desc": f"{scope} {' and '.join(s.lower() for s in inv_services).replace('declutter', 'decluttering').replace('install', 'installation').replace('organize', 'organization')} — {DAY_W}, {w(crew)}-person crew ({HRS} hours)", "rate": day_rate, "qty": days, "amount": price}]
+        if materials: lines.append({"desc": "Materials budget — storage solutions and products for the project" + (", including installation labor" if "Install" in services else ""), "rate": materials, "qty": 1, "amount": materials})
     if disc: lines.append({"desc": disc["label"].capitalize(), "rate": -disc_amt, "qty": 1, "amount": -disc_amt})
     sched = [{"label": "Deposit", "amount": "None required"}, {"label": "Full balance due upon project completion", "amount": usd2(total)}] if dep == "none" else \
             [{"label": "Paid in full at booking (non-refundable, reserves service date" + ("s" if days > 1 else "") + ")", "amount": usd2(total)}, {"label": "Balance due upon project completion", "amount": "$0.00"}] if dep == "full" else \
             [{"label": "Deposit due at booking (non-refundable, reserves service date" + ("s" if days > 1 else "") + ")", "amount": usd2(deposit)}, {"label": "Balance due upon project completion", "amount": usd2(balance)}]
     spec = dict(client=client, addr1=D["addr1"], addr2=D["addr2"], address=f"{D['addr1']}, {D['addr2']}", date=issued_s, invoice=D["invoice"],
                 serviceDatesLong=longs, serviceDatesShort=shorts, scopeBullets=scope_bullets, total=total, materials=materials, feeDescription=fee_desc,
-                laborSentence=f"All labor for the {w(days)} ({days}) service day{'s' if days > 1 else ''} of {HRS_W} ({HRS}) hours{' each' if days > 1 else ''}, performed by a {w(crew)}-person crew, is included in the {usd(total)} total.",
+                laborSentence=(f"All installation labor, mounting hardware and cleanup for the listed products, performed by our installer in one installation visit, is included in the {usd(total)} total. Decluttering and organizing are not included." if install_only else f"All labor for the {w(days)} ({days}) service day{'s' if days > 1 else ''} of {HRS_W} ({HRS}) hours{' each' if days > 1 else ''}, performed by a {w(crew)}-person crew, is included in the {usd(total)} total."),
                 paymentBullets=pay, days=days, daysWord=f"{w(days)} ({days})", dayRate=day_rate, invoiceLines=lines, schedule=sched)
-    if HRS != 8:
+    if install_only:
+        spec["scopeLimits"] = "The Service Fee covers supply and installation of the products listed above, as scoped at the walkthrough. Additional products or installation work will be quoted as a written change order and performed only upon written approval by the Client, billed at the quoted per-item installation rates plus the price of any additional products."
+    elif HRS != 8:
         spec["scopeLimits"] = (f"The Service Fee covers {w(days)} ({days}) {HRS_W}-hour service day{'s' if days > 1 else ''} as scoped at the walkthrough. Work beyond the agreed scope or service day{'s' if days > 1 else ''} will be quoted as a written change order and performed only upon written approval by the Client, billed at {usd(day_rate)} per additional half crew day plus applicable at-cost expenses (such as dump or junk-removal fees, billed at cost, with no markup).")
     # Jhen, Nov 3 2026: ONE invoice per deal. The deposit (or payment in full) and the balance are the
     # payment schedule printed on that invoice; no separate deposit invoice is produced.
