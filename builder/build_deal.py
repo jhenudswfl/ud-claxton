@@ -374,6 +374,8 @@ def main():
         spec["scopeLimits"] = (f"The Service Fee covers {w(days)} ({days}) {HRS_W}-hour service day{'s' if days > 1 else ''} as scoped at the walkthrough. Work beyond the agreed scope or service day{'s' if days > 1 else ''} will be quoted as a written change order and performed only upon written approval by the Client, billed at {usd(day_rate)} per additional half crew day plus applicable at-cost expenses (such as dump or junk-removal fees, billed at cost, with no markup).")
     # Jhen, Nov 3 2026: ONE invoice per deal. The deposit (or payment in full) and the balance are the
     # payment schedule printed on that invoice; no separate deposit invoice is produced.
+    if (D.get("media") or "").lower() == "none" or D.get("noMedia"):
+        spec["noMedia"] = True  # Dec 4 2026: client asked for no photos in the home; contract swaps the media clause
     sp_path = os.path.join(src, "spec.json"); json.dump(spec, open(sp_path, "w"), indent=1)
     # Brand-kit renderer (Plus Jakarta Sans, weasyprint). docs.js / LibreOffice are no longer used.
     r = subprocess.run([sys.executable, os.path.join(HERE, "docs_html.py"), sp_path, out, "--fonts", FONTS, "--logo", os.path.join(assets, "logo_v2.png")], capture_output=True, text=True)

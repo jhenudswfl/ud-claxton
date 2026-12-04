@@ -83,6 +83,8 @@ def contract_html():
     if c.get("materials", 0) > 0:
         pay += f'<li class="b">Materials Budget: {usd(c["materials"])} flat — covers storage solutions and products for the project</li>'
     pay += "".join(f'<li{" class=b" if b.get("bold") else ""}>{e(b["text"])}</li>' for b in c["paymentBullets"])
+    media = ("<h2>No photography (client privacy)</h2>\n<p>At the Client’s request, Utter Declutter LLC grants no media rights under this Agreement. Utter Declutter LLC and its crew will not photograph, record, or film inside the Client’s home before, during, or after services, and will not use any image, video, audio, or description of the Client’s home or belongings for marketing, advertising, social media, training, or any other purpose. Photos or video of the finished project may be taken only after the project is complete and only with the Client’s separate signed written approval, limited to the uses the Client approves in writing.</p>"
+             if c.get("noMedia") else '<h2>Media rights clause</h2>\n<p>The Client grants Utter Declutter LLC permission to photograph, record, and/or film the project space before, during, and after services are performed. Utter Declutter LLC may use such media — including photos, videos, audio, and written descriptions — for marketing, advertising, training, and promotional purposes, including but not limited to social media, websites, digital ads, print materials, and portfolio use. No personally identifying information about the Client will be disclosed without the Client’s explicit permission.</p>')
     limits = c.get("scopeLimits") or (f'The Service Fee covers {c["daysWord"]} {"eight-hour service day" if c["days"] == 1 else "eight-hour service days"} as scoped at the walkthrough. '
               f'Work beyond the agreed scope or service {"day" if c["days"] == 1 else "days"} will be quoted as a written change order and performed only upon written approval by the Client, '
               f'billed at {usd(c["dayRate"])} per additional crew day plus applicable at-cost expenses (such as dump or junk-removal fees, billed at cost, with no markup).')
@@ -107,8 +109,7 @@ def contract_html():
 <p>All references in this Agreement to “Utter Declutter” refer to Utter Declutter LLC, a Florida limited liability company. The Client acknowledges that all services, obligations, liabilities, and rights under this Agreement are solely those of Utter Declutter LLC, and not of its owner in an individual capacity.</p>
 <h2>Trade name / d.b.a. clause</h2>
 <p>Utter Declutter LLC may conduct business under the trade name “Utter Declutter.” Any use of the trade name in this Agreement or associated materials is for branding purposes only and does not alter the legal identity of the contracting party, which is and shall remain Utter Declutter LLC.</p>
-<h2>Media rights clause</h2>
-<p>The Client grants Utter Declutter LLC permission to photograph, record, and/or film the project space before, during, and after services are performed. Utter Declutter LLC may use such media — including photos, videos, audio, and written descriptions — for marketing, advertising, training, and promotional purposes, including but not limited to social media, websites, digital ads, print materials, and portfolio use. No personally identifying information about the Client will be disclosed without the Client’s explicit permission.</p>
+{media}
 <h2>Client review &amp; cooperation</h2>
 <p>The Client agrees to be reasonably available during the project to answer questions, provide feedback, designate item categories, and make timely decisions necessary for the completion of services.</p>
 <h2>Modifications</h2>
